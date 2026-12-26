@@ -1,0 +1,141 @@
+$ python -m pytest -q
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 3.49s
+
+$ ruff check .
+All checks passed!
+
+$ python -m netlens --version
+netlens 0.1.1
+
+$ python -m netlens --help
+usage: netlens [-h] [--version] [-v] [--log-file PATH] [--db PATH] [--no-db]
+               {collect,parse,diagnose,report,analyze} ...
+
+NetLens：Linux 网络状态采集、PCAP 解析、受控探测与诊断报告工具
+
+positional arguments:
+  {collect,parse,diagnose,report,analyze}
+                        可用子命令
+    collect             采集本机网络状态（网卡、IP、路由、端口、Socket、DNS）
+    parse               解析 PCAP/PCAPNG 文件（Ethernet/IPv4/TCP/UDP/ICMP/DNS/HTTP）
+    diagnose            对指定目标执行受控 DNS/TCP/HTTP(S) 探测并分类结果
+    report (analyze)    生成指标统计与诊断报告（Markdown + CSV）；analyze 为等价别名
+
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit
+  -v, --verbose         增加日志详细程度（可重复）
+  --log-file PATH       同时把日志写入文件（logs/ 已被忽略）
+  --db PATH             本地 SQLite 数据库路径（默认读取配置 data/netlens.db）
+  --no-db               不写入 SQLite
+
+示例:
+  python -m netlens collect --csv-dir reports/collect
+  python -m netlens parse capture.pcap --output parsed.json
+  python -m netlens diagnose --host 127.0.0.1 --port 8080 --protocol http
+  python -m netlens report capture.pcap --output-dir reports
+
+$ python scripts/generate_sample_pcap.py --output reports/sample/synthetic_sample.pcap
+wrote 19 synthetic packets to reports/sample/synthetic_sample.pcap
+addresses are RFC 5737 documentation ranges; no real capture data is included
+
+$ python -m netlens --no-db report reports/sample/synthetic_sample.pcap --output-dir reports/sample --top 5 --title "合成样例"
+{
+  "tool": "netlens",
+  "command": "report",
+  "report": "reports/sample/synthetic_sample_report.md",
+  "csv_dir": "reports/sample/synthetic_sample_tables",
+  "csv_files": {
+    "protocols": "reports/sample/synthetic_sample_tables/protocols.csv",
+    "top_flows": "reports/sample/synthetic_sample_tables/top_flows.csv",
+    "dns_qtypes": "reports/sample/synthetic_sample_tables/dns_qtypes.csv",
+    "dns_rcodes": "reports/sample/synthetic_sample_tables/dns_rcodes.csv",
+... (输出已截断，完整内容见 reports/sample/)
+
+$ python scripts/build_snapshot.py --exp-dir reports/exp --output dashboard/data/snapshot.json
+wrote snapshot: dashboard/data/snapshot.json
+
+$ python scripts/generate_dashboard.py --data dashboard/data/snapshot.json --html dashboard/index.html --png docs/images/dashboard.png
+{
+  "html": "dashboard/index.html",
+  "png": "docs/images/dashboard.png",
+  "screenshot": {
+    "ok": true,
+    "message": "已生成 1440×1980 PNG 截图（Firefox 退出码 0）"
+  }
+}
+
+$ python scripts/generate_daily_report.py --data dashboard/data/snapshot.json --output docs/sample_daily_report.md
+wrote daily report: docs/sample_daily_report.md
+
+$ file docs/images/dashboard.png
+docs/images/dashboard.png: PNG image data, 1440 x 1980, 8-bit/color RGBA, non-interlaced
+
+$ python -m netlens --no-db diagnose --host 127.0.0.1 --port 1 --protocol tcp --timeout 1 --format text
+NetLens diagnose: protocol=tcp host=127.0.0.1 port=1 timeout=1.0s
+#1 [失败:端口拒绝连接] remote=- status=- dns=1.222ms tcp=- tls=- first_byte=- total=1.325ms error=ConnectionRefusedError: 连接 127.0.0.1:1 被拒绝（对端返回 RST / Connection refused）
+summary: total=1 success=0 failed=1 categories={'tcp_refused': 1}
+exit code: 2
+
+$ cat reports/exp/timing.json
+{"driver_phase_seconds": 27, "driver_phase_ms": 27098, "recorded_at": "2026-12-25T05:22:52Z"}
+
+$ sed -n "1,74p" reports/exp/summary.md
+# NetLens 隔离实验结果摘要
+
+- 生成时间（UTC）：2026-12-25T05:23:07+00:00
+- 数据来源：隔离 Docker 实验网络 172.28.0.0/24 内的实际运行结果；
+  抓包由 client 容器 eth0 上的 tcpdump 完成，探测由 `python -m netlens diagnose` 完成。
+
+## 实验 A：正常 HTTP 通信
+
+- 抓包：总包数 46 = 已解析 46 + 未解析 0；TCP 包 34；唯一 SYN 3，握手完成 3；DNS 查询/响应 6/6；HTTP 请求/响应 3/3；疑似重传 0/20。
+- 抓包点握手 RTT（SYN→SYN-ACK）：样本 3，最小 0.028 ms，中位数 0.033 ms，P95 0.038 ms，最大 0.038 ms。
+- 探测：3 次，成功 3，失败 0，分类 {'success': 3}。
+
+## 实验 B：服务不可用与错误端口
+
+### B-1 未监听端口 8081
+
+- 探测：3 次，成功 0，失败 3，分类 {'tcp_refused': 3}。
+- 抓包：总包数 6，TCP 包 6，唯一 SYN 3，握手完成 0，拒绝 3，未响应 SYN 0，RST 包 3。
+
+### B-2 停止 web 容器后的 80 端口（服务不可达）
+
+- 探测：3 次，成功 0，失败 3，分类 {'tcp_timeout': 3}。
+- 抓包：总包数 6，TCP 包 6，唯一 SYN 3，握手完成 0，拒绝 0，未响应 SYN 3，RST 包 0。
+
+## 实验 C：tc netem 时延与丢包对比
+
+- netem 参数：`{'attempts': 12, 'timeout_s': 1.0, 'interval_s': 0.05, 'delay': '100ms', 'jitter': '10ms', 'loss': '35%', 'target_host': '172.28.0.10', 'target_port': 80, 'protocol': 'http', 'path': '/health'}`
+- netem 是否成功注入：`True`；实际耗时：13.043 s
+
+| 指标 | 基线（无 netem） | 受损（netem） |
+| --- | --- | --- |
+| 探测次数 | 12 | 12 |
+| 成功次数 | 12 | 4 |
+| 失败次数 | 0 | 8 |
+| 分类 | {'success': 12} | {'http_timeout': 1, 'success': 4, 'tcp_timeout': 7} |
+| TCP 建连耗时中位数 (ms)（样本数） | 0.075 (12) | 98.098 (5) |
+| 首字节耗时中位数 (ms)（样本数） | 0.075 (12) | 253.212 (4) |
+| 总耗时中位数 (ms)（样本数） | 0.423 (12) | 1001.416 (12) |
+| 抓包包数 | 120 | 53 |
+| 唯一 SYN 尝试 | 12 | 5 |
+| 握手完成（抓包） | 12 | 5 |
+| SYN 无响应（抓包） | 0 | 0 |
+| 疑似重传（分子） | 0 | 3 |
+| 可重传段（分母） | 72 | 32 |
+| RST 包 | 0 | 2 |
+| RTT 样本数 | 12 | 5 |
+| RTT 中位数 (ms) | 0.019 | 0.055 |
+| RTT P95 (ms) | 0.043 | 0.135 |
+| RTT 最大 (ms) | 0.051 | 0.154 |
+
+## 可选实验 D：受控 DNS
+
+- 探测：2 次，成功 1，失败 1，分类 {'dns_failure': 1, 'success': 1}。
+- 抓包：DNS 查询/响应 4/4，未响应查询 0，非 NOERROR 响应 2。
+
+> 所有比例、分子、分母与口径详见 `reports/exp/reports/*_report.md`；本摘要不替代完整报告。

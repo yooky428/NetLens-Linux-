@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetLens · 隔离网络实验仪表盘</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --ink-3: #7a7a7a;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --critical: #dc3c3d;
+  --serious: #f18a59;
+  --warning: #fbb315;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--page); }
+body {
+  color: var(--ink);
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", "Noto Sans CJK JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.page { width: 1440px; margin: 0 auto; padding: 32px 32px 28px; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.eyebrow { margin: 0 0 6px; font-size: 11.5px; letter-spacing: 0.14em; font-weight: 600; color: var(--ink-2); text-transform: uppercase; }
+h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; }
+.subtitle { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 900px; }
+.run-badge { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.run-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; }
+.card h2 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
+.card h3 { margin: 0; font-size: 14px; line-height: 1.3; font-weight: 650; }
+.sub { margin: 5px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.footnote { margin: 14px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.kpi-row { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr; gap: 14px; margin-top: 20px; align-items: stretch; }
+.hero .label, .stat .label { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.hero-value { margin: 8px 0 0; font-size: 56px; line-height: 1.02; font-weight: 650; letter-spacing: -0.02em; }
+.hero-value .den { font-size: 27px; color: var(--ink-2); font-weight: 600; letter-spacing: 0; }
+.hero-sub { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 12.5px; color: var(--ink); }
+.meta-item { display: inline-flex; align-items: center; gap: 6px; }
+.stat { display: flex; flex-direction: column; justify-content: space-between; min-height: 150px; }
+.stat-value { margin: 8px 0 0; font-size: 27px; line-height: 1.15; font-weight: 650; letter-spacing: -0.01em; }
+.stat-delta { margin: 7px 0 0; font-size: 12.5px; font-weight: 600; }
+.stat-delta.bad { color: var(--critical); }
+.stat-delta.good { color: var(--good-ink); }
+.stat-delta.neutral { color: var(--ink-2); }
+.stat-note { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12.5px; color: var(--ink); }
+.legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+.swatch.s1 { background: var(--series-1); }
+.swatch.s2 { background: var(--series-2); }
+.key { width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
+.key.good { background: var(--good); color: #ffffff; }
+.key.critical { background: var(--critical); color: #ffffff; }
+.key.serious { background: var(--serious); color: #0b0b0b; }
+.outcome-card .card-head, .timing-card .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.outcome-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-top: 14px; }
+.outcome-rows { margin-top: 20px; display: flex; flex-direction: column; gap: 18px; }
+.outcome-row { display: grid; grid-template-columns: 190px 1fr; gap: 16px; align-items: center; }
+.row-title { font-size: 13.5px; font-weight: 650; }
+.row-sub { margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+.stack { display: flex; gap: 2px; height: 28px; width: 100%; }
+.seg { min-width: 0; display: flex; align-items: center; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 650; line-height: 1; white-space: nowrap; overflow: visible; }
+.seg.good { background: var(--good); color: #ffffff; }
+.seg.critical { background: var(--critical); color: #ffffff; }
+.seg.serious { background: var(--serious); color: #0b0b0b; }
+.seg.no-label { padding: 0; }
+.params-card h2 { margin-bottom: 4px; }
+.param-list { margin: 14px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.param-row { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 9px; border-bottom: 1px solid var(--grid); font-size: 12.5px; }
+.param-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.param-row dt { color: var(--ink-2); margin: 0; flex: none; }
+.param-row dd { margin: 0; text-align: right; font-weight: 600; }
+.code-line { margin: 12px 0 0; padding: 9px 10px; background: #f4f4f4; border: 1px solid var(--border); border-radius: 8px; font-family: "Noto Sans Mono CJK SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.timing-card { margin-top: 14px; }
+.small-multiples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.chart { border: 1px solid var(--grid); border-radius: 10px; padding: 14px 14px 10px; background: #ffffff; }
+.chart-meta { margin: 3px 0 12px; font-size: 11.5px; color: var(--ink-2); }
+.bar-row { display: grid; grid-template-columns: 98px 1fr 84px; align-items: center; gap: 10px; height: 26px; }
+.bar-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); white-space: nowrap; }
+.bar-label .n { color: var(--ink-3); font-size: 11px; }
+.bar-track { position: relative; height: 14px; border-left: 1px solid var(--axis); background-image: linear-gradient(to right, transparent calc(25% - 1px), var(--grid) calc(25% - 1px), var(--grid) 25%, transparent 25%, transparent calc(50% - 1px), var(--grid) calc(50% - 1px), var(--grid) 50%, transparent 50%, transparent calc(75% - 1px), var(--grid) calc(75% - 1px), var(--grid) 75%, transparent 75%); }
+.bar { height: 14px; border-radius: 0 4px 4px 0; min-width: 3px; }
+.bar.s1 { background: var(--series-1); }
+.bar.s2 { background: var(--series-2); }
+.bar-value { text-align: right; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.axis-row { display: grid; grid-template-columns: 98px 1fr 84px; gap: 10px; margin-top: 5px; }
+.axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; border-top: 1px solid var(--axis); padding-top: 3px; }
+.bottom-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; margin-top: 14px; }
+.protocol-bar { display: flex; gap: 2px; height: 28px; margin-top: 16px; }
+.proto-seg { display: flex; align-items: center; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 650; color: #ffffff; white-space: nowrap; min-width: 0; }
+.proto-seg.tcp { background: var(--series-1); }
+.proto-seg.dns { background: var(--series-2); }
+.protocol-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 12.5px; }
+.protocol-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: 12.5px; }
+.fact { display: flex; justify-content: space-between; gap: 10px; }
+.fact span { color: var(--ink-2); }
+.fact strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.scenario-list { display: flex; flex-direction: column; margin-top: 12px; }
+.scenario { display: grid; grid-template-columns: 1.15fr 1.25fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.scenario:last-child { border-bottom: 0; padding-bottom: 0; }
+.scenario-name { font-size: 13px; font-weight: 650; }
+.scenario-name small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--ink-2); }
+.scenario-evidence { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; background: var(--surface); color: var(--ink); }
+.pill .mark { font-weight: 700; }
+.pill.good .mark { color: var(--good-ink); }
+.pill.critical .mark { color: var(--critical); }
+.pill.serious .mark { color: #a54a1f; }
+.table-card { margin-top: 14px; }
+.table-wrap { margin-top: 12px; overflow: hidden; border: 1px solid var(--grid); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { background: #fafafa; color: var(--ink-2); font-weight: 650; font-size: 11.5px; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
+.footer { margin-top: 16px; display: flex; justify-content: space-between; gap: 24px; font-size: 11.5px; line-height: 1.65; color: var(--ink-2); }
+.footer p { margin: 0; }
+.footer .right { text-align: right; max-width: 640px; }
+</style>
+</head>
+<body>
+<main class="page">
+<header class="topbar"><div><p class="eyebrow">NETLENS · CONTROLLED LAB OBSERVABILITY</p><h1>隔离网络实验仪表盘</h1><p class="subtitle">2026-12-25 UTC 完整运行 · Docker internal 网络 172.28.0.0/24 · netem 仅作用于 client 容器 eth0 出方向 · 抓包与探测均由实际运行产生</p></div><div class="run-badge"><span class="dot"></span>实际运行快照 · 2026-12-25</div></header>
+<section class="kpi-row" aria-label="关键指标"><article class="card hero"><p class="label">受损阶段探测失败</p><p class="hero-value">8<span class="den">/12</span></p><p class="hero-sub">基线 0/12 → netem 100 ms ± 10 ms、35% 丢包（单次超时 1.0 s）</p><div class="hero-meta"><span class="meta-item"><i class="key good">✓</i>成功 4</span><span class="meta-item"><i class="key critical">✕</i>TCP 超时 7</span><span class="meta-item"><i class="key serious">!</i>HTTP 超时 1</span></div></article><article class="card stat"><div><p class="label">基线探测成功</p><p class="stat-value">12/12</p><p class="stat-delta neutral">0 次失败</p></div><p class="stat-note">120 包 · 重传 0/72 · 抓包 RTT 0.019 ms</p></article><article class="card stat"><div><p class="label">TCP 建连中位数（受损）</p><p class="stat-value">98.098 ms</p><p class="stat-delta bad">↑ 基线 0.075 ms</p></div><p class="stat-note">n=5 个有效样本（4 次成功 + 1 次随后 HTTP 超时）；基线 n=12</p></article><article class="card stat"><div><p class="label">抓包疑似重传（受损）</p><p class="stat-value">3/32</p><p class="stat-delta bad">↑ 基线 0/72</p></div><p class="stat-note">同向五元组 + 相同 seq 的可重传段重复；纯 ACK 不计入分母</p></article><article class="card stat"><div><p class="label">实验 A 正常链路</p><p class="stat-value">3/3</p><p class="stat-delta good">✓ 握手完成</p></div><p class="stat-note">46 包 · DNS 6/6 · HTTP 3/3（200）</p></article></section>
+<section class="outcome-grid" aria-label="实验 C 探测结果"><article class="card outcome-card"><div class="card-head"><div><h2>实验 C · 探测结果</h2><p class="sub">12 次独立 HTTP 探测 · netem 100ms ± 10ms 时延 + 35% 丢包 · 单次超时 1.0 s</p></div><div class="legend"><span class="legend-item"><i class="key good">✓</i>成功</span><span class="legend-item"><i class="key critical">✕</i>TCP 超时</span><span class="legend-item"><i class="key serious">!</i>HTTP 超时</span></div></div><div class="outcome-rows"><div class="outcome-row"><div><div class="row-title">基线（无 netem）</div><div class="row-sub">成功 12 · 失败 0 · 共 12 次</div></div><div class="stack" role="img" aria-label="基线（无 netem）：成功 12 · 失败 0 · 共 12 次"><div class="seg good" style="flex: 12 1 0" title="成功 12 次（12/12，100.0%）">✓ 12 成功</div></div></div><div class="outcome-row"><div><div class="row-title">netem 受损</div><div class="row-sub">成功 4 · 失败 8 · 共 12 次</div></div><div class="stack" role="img" aria-label="netem 受损：成功 4 · 失败 8 · 共 12 次"><div class="seg good" style="flex: 4 1 0" title="成功 4 次（4/12，33.3%）">✓ 4 成功</div><div class="seg critical" style="flex: 7 1 0" title="TCP 超时 7 次（7/12，58.3%）">✕ 7 TCP 超时</div><div class="seg serious no-label" style="flex: 1 1 0" title="HTTP 超时 1 次（1/12，8.3%）"></div></div></div></div><p class="footnote">每条 = 12 次探测；分段宽度为次数占比，段间保留 2px 表面留白。窄分段（HTTP 超时 1 次）不在条内印字，由图例、悬停提示与页尾数据表承载。</p></article><article class="card params-card"><h2>故障注入参数</h2><p class="sub">仅在隔离实验的 client 容器内生效，不修改宿主机网络</p><dl class="param-list"><div class="param-row"><dt>作用位置</dt><dd>client 容器 eth0 · 出方向</dd></div><div class="param-row"><dt>时延 / 抖动</dt><dd>100ms / 10ms</dd></div><div class="param-row"><dt>丢包率</dt><dd>35%</dd></div><div class="param-row"><dt>探测序列</dt><dd>12 次 · 间隔 0.05 s · 超时 1.0 s</dd></div><div class="param-row"><dt>目标</dt><dd>172.28.0.10:80/health</dd></div><div class="param-row"><dt>注入 / 清理</dt><dd>✓ 已注入 · ✓ 已移除</dd></div><div class="param-row"><dt>模式实际耗时</dt><dd>13.043 s</dd></div></dl><p class="code-line">tc qdisc replace dev eth0 root netem delay 100ms 10ms loss 35%</p></article></section>
+<section class="card timing-card" aria-label="各阶段耗时中位数"><div class="card-head"><div><h2>各阶段耗时中位数</h2><p class="sub">毫秒 · 线性刻度 · 基线 vs netem 受损；n 为有效耗时样本数</p></div><div class="legend"><span class="legend-item"><i class="swatch s1"></i>基线</span><span class="legend-item"><i class="swatch s2"></i>netem 受损</span></div></div><div class="small-multiples"><div class="chart" role="img" aria-label="TCP 建连中位数：基线 0.075 毫秒（n=12），netem 受损 98.098 毫秒（n=5）"><h3>TCP 建连</h3><p class="chart-meta">中位数 · 毫秒 · 线性刻度</p><div class="bar-row" title="基线 · TCP 建连中位数 0.075 ms（n=12，最小 0.051，最大 0.180）"><div class="bar-label"><i class="swatch s1"></i>基线<span class="n">n=12</span></div><div class="bar-track"><div class="bar s1" style="width: max(3px, 0.075%)"></div></div><div class="bar-value">0.075 ms</div></div><div class="bar-row" title="netem 受损 · TCP 建连中位数 98.098 ms（n=5，最小 90.826，最大 106.478）"><div class="bar-label"><i class="swatch s2"></i>netem 受损<span class="n">n=5</span></div><div class="bar-track"><div class="bar s2" style="width: max(3px, 98.098%)"></div></div><div class="bar-value">98.098 ms</div></div><div class="axis-row"><div></div><div class="axis"><span>0</span><span>50</span><span>100 ms</span></div><div></div></div></div><div class="chart" role="img" aria-label="首字节中位数：基线 0.075 毫秒（n=12），netem 受损 253.212 毫秒（n=4）"><h3>首字节</h3><p class="chart-meta">中位数 · 毫秒 · 线性刻度</p><div class="bar-row" title="基线 · 首字节中位数 0.075 ms（n=12，最小 0.050，最大 0.107）"><div class="bar-label"><i class="swatch s1"></i>基线<span class="n">n=12</span></div><div class="bar-track"><div class="bar s1" style="width: max(3px, 0.025%)"></div></div><div class="bar-value">0.075 ms</div></div><div class="bar-row" title="netem 受损 · 首字节中位数 253.212 ms（n=4，最小 92.258，最大 713.700）"><div class="bar-label"><i class="swatch s2"></i>netem 受损<span class="n">n=4</span></div><div class="bar-track"><div class="bar s2" style="width: max(3px, 84.404%)"></div></div><div class="bar-value">253.212 ms</div></div><div class="axis-row"><div></div><div class="axis"><span>0</span><span>100</span><span>200</span><span>300 ms</span></div><div></div></div></div><div class="chart" role="img" aria-label="总耗时中位数：基线 0.423 毫秒（n=12），netem 受损 1001.416 毫秒（n=12）"><h3>总耗时</h3><p class="chart-meta">中位数 · 毫秒 · 线性刻度</p><div class="bar-row" title="基线 · 总耗时中位数 0.423 ms（n=12，最小 0.324，最大 6.233）"><div class="bar-label"><i class="swatch s1"></i>基线<span class="n">n=12</span></div><div class="bar-track"><div class="bar s1" style="width: max(3px, 0.035%)"></div></div><div class="bar-value">0.423 ms</div></div><div class="bar-row" title="netem 受损 · 总耗时中位数 1001.416 ms（n=12，最小 195.772，最大 1093.528）"><div class="bar-label"><i class="swatch s2"></i>netem 受损<span class="n">n=12</span></div><div class="bar-track"><div class="bar s2" style="width: max(3px, 83.451%)"></div></div><div class="bar-value">1001.416 ms</div></div><div class="axis-row"><div></div><div class="axis"><span>0</span><span>400</span><span>800</span><span>1200 ms</span></div><div></div></div></div></div><p class="footnote">失败阶段不产生耗时样本：受损阶段 TCP 建连 n=5（4 次成功 + 1 次随后 HTTP 超时），首字节 n=4；总耗时 n=12（含 8 次约 1000 ms 的超时）。抓包点握手 RTT 中位数仅 0.019 → 0.055 ms（12 → 5 个样本），因为本机出方向排队时延不体现在 SYN→SYN-ACK 抓包差值中；TCP 建连耗时以 diagnose 的 tcp_ms 为准。</p></section>
+<section class="bottom-grid" aria-label="实验 A 与受控场景"><article class="card"><h2>实验 A · 协议构成</h2><p class="sub">正常 HTTP 通信 · 46 个数据包 · unknown_count=0</p><div class="protocol-bar" role="img" aria-label="实验 A 协议构成：TCP 34 包（73.9%），DNS 12 包（26.1%）"><div class="proto-seg tcp" style="flex: 34 1 0" title="TCP 34 包（34/46，73.9%）">TCP 34</div><div class="proto-seg dns" style="flex: 12 1 0" title="DNS 12 包（12/46，26.1%）">DNS 12</div></div><div class="protocol-legend"><span class="legend-item"><i class="swatch s1"></i>TCP 34 · 73.9%</span><span class="legend-item"><i class="swatch s2"></i>DNS 12 · 26.1%</span></div><div class="protocol-facts"><div class="fact"><span>握手完成</span><strong>3/3</strong></div><div class="fact"><span>HTTP 请求 / 响应</span><strong>3/3 · 200 ×3</strong></div><div class="fact"><span>DNS 查询 / 响应</span><strong>6/6 · NOERROR</strong></div><div class="fact"><span>疑似重传 / 抓包点 RTT</span><strong>0/20 · 0.033 ms</strong></div></div></article><article class="card"><h2>实验 A / B / D · 场景结论</h2><p class="sub">诊断由 python -m netlens diagnose 在 client 容器内执行；证据来自 PCAP 报告</p><div class="scenario-list"><div class="scenario"><div class="scenario-name">正常 HTTP（A）<small>46 包 · DNS 6/6 · HTTP 3/3</small></div><div class="scenario-evidence">诊断 3/3 成功</div><span class="pill good"><span class="mark">✓</span>正常</span></div><div class="scenario"><div class="scenario-name">未监听端口 8081（B-1）<small>tcp_refused 3/3 · RST 3/6</small></div><div class="scenario-evidence">诊断 3/3 拒绝</div><span class="pill critical"><span class="mark">✕</span>端口拒绝</span></div><div class="scenario"><div class="scenario-name">停止 web 容器（B-2）<small>SYN 未响应 3/3 · SYN 重传 3/6</small></div><div class="scenario-evidence">诊断 3/3 超时</div><span class="pill critical"><span class="mark">!</span>连接超时</span></div><div class="scenario"><div class="scenario-name">受控 DNS（D）<small>查询/响应 4/4 · NXDOMAIN 2/4</small></div><div class="scenario-evidence">诊断成功 1/2 · dns_failure 1</div><span class="pill serious"><span class="mark">!</span>部分失败</span></div></div></article></section>
+<section class="card table-card" aria-label="数据表"><h2>数据表</h2><p class="sub">图表的可访问表格视图；数值均来自同一份实际运行快照</p><div class="table-wrap"><table><thead><tr><th scope="col">场景 / 阶段</th><th scope="col" class="num">探测成功</th><th scope="col" class="num">探测失败</th><th scope="col">PCAP</th><th scope="col">关键证据（分子 / 分母）</th><th scope="col">中位耗时</th><th scope="col" class="num">实际耗时</th></tr></thead><tbody><tr><td class="nowrap"><strong>A 正常 HTTP</strong></td><td class="num">3/3</td><td class="num">0</td><td class="nowrap">46 包</td><td>握手 3/3 · HTTP 3/3（200）· 重传 0/20</td><td class="nowrap">TCP 0.117 ms · 总 7.432 ms</td><td class="num">1.487 s</td></tr><tr><td class="nowrap"><strong>B-1 未监听 8081</strong></td><td class="num">0/3</td><td class="num">3</td><td class="nowrap">6 包</td><td>tcp_refused 3/3 · RST 3/6</td><td class="nowrap">总 7.054 ms</td><td class="num">1.369 s</td></tr><tr><td class="nowrap"><strong>B-2 停止 web 容器</strong></td><td class="num">0/3</td><td class="num">3</td><td class="nowrap">6 包</td><td>SYN 未响应 3/3 · 重传 3/6 · RST 0</td><td class="nowrap">总 2009.379 ms（超时 2 s）</td><td class="num">7.392 s</td></tr><tr><td class="nowrap"><strong>C 基线（无 netem）</strong></td><td class="num">12/12</td><td class="num">0</td><td class="nowrap">120 包</td><td>握手 12/12 · 重传 0/72 · RST 0</td><td class="nowrap">TCP 0.075 ms · 总 0.423 ms</td><td class="num">776.302 ms（阶段）</td></tr><tr><td class="nowrap"><strong>C netem 受损</strong></td><td class="num">4/12</td><td class="num">8</td><td class="nowrap">53 包</td><td>可见握手 5/5 · 重传 3/32 · RST 2</td><td class="nowrap">TCP 98.098 ms · 总 1001.416 ms</td><td class="num">10590.886 ms（阶段）</td></tr><tr><td class="nowrap"><strong>D 受控 DNS</strong></td><td class="num">1/2</td><td class="num">1</td><td class="nowrap">8 包</td><td>查询/响应 4/4 · NXDOMAIN 2/4</td><td class="nowrap">DNS 6.879 ms · 总 6.816 ms</td><td class="num">1.285 s</td></tr></tbody></table></div><p class="footnote">C 受损阶段 7 次 tcp_timeout 的 SYN 在到达 tcpdump 抓包点之前已被 netem 丢弃，因此 PCAP 可见握手为 5/5（4 次成功 + 1 次随后 HTTP 超时）。抓包点无法观测被本机 netem 丢弃的出方向包。</p></section>
+<footer class="footer"><p>数据：2026-12-25 UTC 完整运行 · 隔离实验网络 172.28.0.0/24 · 驱动阶段 27 s（27098 ms）· tcpdump version 4.99.5 · tc utility, iproute2-6.15.0, libbpf 1.5.0<br>生成：scripts/generate_dashboard.py ← dashboard/data/snapshot.json（由 reports/exp 实际运行摘要提取）</p><p class="right">限制：netem 丢包具有随机性，本页只对应一次完整运行；抓包点 RTT 为估算值；完整口径与原始报告见 docs/experiments.md 与 reports/exp/reports/。<br><span class="note">tc netem 丢包具有随机性；本快照只对应上述一次完整运行。</span> <span class="note">受损阶段 7 次 tcp_timeout 的 SYN 在到达 tcpdump 抓包点之前已被 netem 丢弃，因此 PCAP 只可见 5 次握手（4 次成功 + 1 次随后 HTTP 超时）。</span> <span class="note">抓包点 RTT 是估算值：本机出方向排队时延不体现在 SYN→SYN-ACK 的抓包时间差中；TCP 建连耗时以 diagnose 的 tcp_ms 为准。</span></p></footer>
+</main>
+</body>
+</html>

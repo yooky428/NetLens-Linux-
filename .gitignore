@@ -1,0 +1,27 @@
+# 抓包与实验产物（禁止提交真实流量）
+*.pcap
+*.pcapng
+reports/
+logs/
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# 本地环境与缓存
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# 本地配置与系统文件
+.env
+.DS_Store

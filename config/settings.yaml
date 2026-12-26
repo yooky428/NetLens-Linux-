@@ -1,0 +1,22 @@
+# NetLens 默认配置。所有字段均可省略，缺省值见 src/netlens/config.py。
+project: netlens
+
+database:
+  # SQLite 实验批次与探测摘要，已在 .gitignore 中忽略 data/
+  path: data/netlens.db
+
+reports:
+  dir: reports
+  top_n: 10
+
+probe:
+  timeout_seconds: 3.0
+  http_path: /
+  user_agent: NetLens/0.1
+  interval_seconds: 0.1
+
+collect:
+  command_timeout_seconds: 5.0
+
+parser:
+  max_http_path_length: 120

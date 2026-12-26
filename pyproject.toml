@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netlens"
+version = "0.1.1"
+description = "Linux 网络状态采集、PCAP 解析、受控探测与诊断报告工具"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "NetLens Contributors" }]
+dependencies = [
+    "scapy>=2.5",
+    "pandas>=2.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+netlens = "netlens.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+filterwarnings = [
+    "ignore:The DNS fields 'qd', 'an', 'ns' and 'ar' are now PacketListField:DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# 仅检查本项目文件。exclude 中的 `.*` 跳过隐藏目录，`*env*`/`*conda*` 跳过同级
+# 虚拟环境与 conda 目录，避免遍历无关代码或读取其中的嵌套 Ruff 配置；
+# 若本项目位于独立仓库，可按需删去环境类排除项。
+include = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
+extend-exclude = [".*", "*conda*", "*env*", "reports", "data", "logs", "deploy/lab/www"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]

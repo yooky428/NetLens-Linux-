@@ -1,0 +1,79 @@
+# NetLens 隔离实验环境。
+# 所有容器位于 internal bridge 网络 netlens-lab-net（172.28.0.0/24），无外网出口；
+# 不发布任何宿主机端口，不修改宿主机网卡、路由、防火墙或 DNS。
+# tcpdump 与 tc netem 只在 client 容器自己的 eth0 上执行。
+name: netlens-lab
+
+services:
+  web:
+    image: nginx:latest
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./lab/www:/usr/share/nginx/html:ro
+    networks:
+      lab:
+        ipv4_address: 172.28.0.10
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/health >/dev/null || exit 1"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  dns:
+    build:
+      context: ..
+      dockerfile: deploy/lab/Dockerfile
+    command:
+      - python
+      - /lab/lab_dns.py
+      - --listen
+      - 0.0.0.0
+      - --port
+      - "53"
+      - --record
+      - web.netlens.lab=172.28.0.10
+    volumes:
+      - ../scripts:/lab:ro
+    networks:
+      lab:
+        ipv4_address: 172.28.0.53
+
+  client:
+    build:
+      context: ..
+      dockerfile: deploy/lab/Dockerfile
+    # 与宿主机用户一致，避免在 reports/exp 下留下 root 属主文件；
+    # 抓包与 tc 通过镜像内文件 capabilities + cap_add 授予，而非依赖 root 用户。
+    user: "${LAB_UID:-1000}:${LAB_GID:-1000}"
+    command: ["sleep", "infinity"]
+    init: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    working_dir: /lab
+    environment:
+      PYTHONPATH: /opt/netlens/src
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../scripts:/lab:ro
+      - ../src:/opt/netlens/src:ro
+      - ../reports/exp:/out
+      - ./lab/resolv.conf:/etc/resolv.conf:ro
+    depends_on:
+      web:
+        condition: service_healthy
+      dns:
+        condition: service_started
+    networks:
+      lab:
+        ipv4_address: 172.28.0.20
+
+networks:
+  lab:
+    name: netlens-lab-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
